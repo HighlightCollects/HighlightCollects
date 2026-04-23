@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>HighlightCollects</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      max-width: 1100px;
+      margin: 40px auto;
+      padding: 0 16px;
+    }
+    input, button {
+      padding: 10px;
+      font-size: 16px;
+    }
+    input {
+      width: 320px;
+    }
+    .summary {
+      margin: 20px 0;
+      padding: 16px;
+      border: 1px solid #ddd;
+      border-radius: 8px;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+      gap: 16px;
+    }
+    .card {
+      border: 1px solid #ddd;
+      border-radius: 10px;
+      padding: 12px;
+    }
+    .card img {
+      width: 100%;
+      height: 220px;
+      object-fit: contain;
+      background: #f7f7f7;
+      border-radius: 8px;
+    }
+    .price-row {
+      margin-top: 8px;
+      font-size: 14px;
+    }
+  </style>
+</head>
+<body>
+  <h1>HighlightCollects</h1>
+  <p>Search Pokémon cards and view reference pricing.</p>
+
+  <form id="form">
+    <input id="input" placeholder="Umbreon VMAX" required />
+    <button>Search</button>
+  </form>
+
+  <div id="summary" class="summary" style="display:none;"></div>
+  <div id="results" class="grid"></div>
+
+  <script>
+    const form = document.getElementById("form");
+    const input = document.getElementById("input");
+    const summary = document.getElementById("summary");
+    const results = document.getElementById("results");
+
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+
+      const q = input.value.trim();
+      if (!q) return;
+
+      summary.style.display = "block";
+      summary.innerHTML = "Loading...";
+      results.innerHTML = "";
+
+      try {
+        const res = await fetch(`/api/search?q=${encodeURIComponent(q)}`);
+        const data = await res.json();
+
+        if (!res.ok) throw new Error(data.error || "Search failed");
+
+        summary.innerHTML = `
+          <div><strong>Query:</strong> ${data.query}</div>
+          <div><strong>Cards Found:</strong> ${data.count}</div>
+          <div><strong>Lowest Market:</strong> ${data.lowestMarket ?? "N/A"}</div>
+          <div><strong>Median Market:</strong> ${data.medianMarket ?? "N/A"}</div>
+        `;
+
+        results.innerHTML = data.cards.map(card => `
+          <div class="card">
+            <img src="${card.smallImage}" alt="${card.name}">
+            <div><strong>${card.name}</strong></div>
+            <div>${card.setName} · #${card.number}</div>
+            <div>${card.rarity || ""}</div>
+            <div class="price-row"><strong>Type:</strong> ${card.priceType ?? "N/A"}</div>
+            <div class="price-row"><strong>Low:</strong> ${card.low ?? "N/A"}</div>
+            <div class="price-row"><strong>Mid:</strong> ${card.mid ?? "N/A"}</div>
+            <div class="price-row"><strong>High:</strong> ${card.high ?? "N/A"}</div>
+            <div class="price-row"><strong>Market:</strong> ${card.market ?? "N/A"}</div>
+            <div class="price-row"><strong>Updated:</strong> ${card.updatedAt ?? "N/A"}</div>
+            <div class="price-row">
+              ${card.tcgplayerUrl ? `<a href="${card.tcgplayerUrl}" target="_blank">TCGplayer</a>` : ""}
+              ${card.cardmarketUrl ? ` | <a href="${card.cardmarketUrl}" target="_blank">Cardmarket</a>` : ""}
+            </div>
+          </div>
+        `).join("");
+      } catch (err) {
+        summary.innerHTML = `<strong>Error:</strong> ${err.message}`;
+      }
+    });
+  </script>
+</body>
+</html>
